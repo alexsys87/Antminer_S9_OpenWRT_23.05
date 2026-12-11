@@ -84,6 +84,26 @@ jobs:
         working-directory: openwrt
         run: make -j$(nproc) || make -j1 V=s
 
+      - name: Check the image contents
+        working-directory: openwrt
+        run: |
+          set -e
+          # Device tree: board_detect and board.d match on "antminer,s9"
+          dtb=$(ls build_dir/target-*/linux-zynq_s9/linux-*/arch/arm/boot/dts/zynq-s9.dtb)
+          python3 - "$dtb" <<'EOF'
+          import sys
+          data = open(sys.argv[1], 'rb').read()
+          for s in (b'antminer,s9\0', b'Bitmain Antminer S9\0'):
+              assert s in data, f'{s!r} not found in {sys.argv[1]}'
+          print('DTB: compatible and model OK')
+          EOF
+          # Root filesystem: MAC address script and the vfat module it needs
+          root=$(ls -d build_dir/target-*/root-zynq)
+          test -f "$root/etc/uci-defaults/15_antminer_s9_macaddr"
+          ls "$root"/lib/modules/*/vfat.ko
+          test -x "$root/usr/sbin/fw_setenv"
+          echo 'rootfs: MAC script, vfat.ko and fw_setenv OK'
+
       - name: Collect images
         run: |
           mkdir -p out
