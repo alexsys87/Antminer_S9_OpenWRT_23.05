@@ -3,6 +3,7 @@
 / {
 	#address-cells = <0x1>;
 	#size-cells = <0x1>;
+	model = "Bitmain Antminer S9";
 	compatible = "antminer,s9", "xlnx,zynq-7000";
 
 	cpus {
