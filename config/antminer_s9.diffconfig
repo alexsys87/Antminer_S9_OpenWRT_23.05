@@ -1,0 +1,4 @@
+CONFIG_TARGET_zynq=y
+CONFIG_TARGET_zynq_s9=y
+CONFIG_TARGET_zynq_s9_DEVICE_antminer_s9=y
+CONFIG_PACKAGE_luci=y

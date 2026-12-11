@@ -54,7 +54,8 @@ sudo apt dist-upgrade
 ```
 sudo apt install build-essential clang flex bison g++ gawk \
 gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
-python3-setuptools rsync swig unzip zlib1g-dev file wget
+python3-setuptools rsync swig unzip zlib1g-dev file wget \
+dosfstools mtools
 ```
 
 Сборка OpenWRT
@@ -112,4 +113,15 @@ make toolchain/install -j$(nproc) V=s
 make -j$(nproc) V=s
 ```
 
+Сборка в GitHub Actions
 
+Прошивку можно собрать без своей машины: workflow `.github/workflows/build.yml` собирает OpenWRT v23.05.6 с этим таргетом. Набор пакетов задаётся в `config/antminer_s9.diffconfig` (кроме таргета там включён веб-интерфейс LuCI). Чтобы сохранить свою конфигурацию из `make menuconfig`, выполните в каталоге openwrt `./scripts/diffconfig.sh > antminer_s9.diffconfig`, положите файл в каталог `config/` этого репозитория и закоммитьте.
+
+- Ручной запуск: вкладка Actions → «Build OpenWRT 23.05 for Antminer S9» → Run workflow. Образ появится в артефактах запуска.
+- Проверка в pull request: сборка запускается автоматически, если изменены `package/`, `target/`, `config/` или сам workflow.
+- Релиз: отправьте тег, начинающийся с `v`, и образ будет выложен в GitHub Releases:
+
+```
+git tag v23.05.6-1
+git push origin v23.05.6-1
+```
