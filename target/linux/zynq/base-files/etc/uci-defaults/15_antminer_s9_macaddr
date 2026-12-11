@@ -1,0 +1,108 @@
+#!/bin/sh
+#
+# Antminer S9: give eth0 a stable MAC address.
+#
+# The board has no factory MAC. U-Boot (NET_RANDOM_ETHADDR) makes up a
+# random one on every boot unless "ethaddr" is stored in its environment,
+# and passes it to the kernel in the device tree (local-mac-address).
+#
+# On first boot this script computes a MAC address and stores it as
+# "ethaddr" in every valid U-Boot environment that has none yet:
+#   - uboot_env.bin on the FAT partition of the SD card (used when booting
+#     from the SD card);
+#   - the "uboot_env" NAND partition (used when booting from NAND).
+# From the next boot on U-Boot uses the stored address.
+#
+# The address is computed from the SD card CID (stable for a given card).
+# Without an SD card the address U-Boot chose for this boot is kept.
+# An ethaddr already stored in one of the environments wins over both, so
+# the SD card and NAND end up with the same address.
+
+. /lib/functions.sh
+. /lib/functions/system.sh
+
+[ "$(board_name)" = "antminer,s9" ] || exit 0
+
+ENV_SIZE=0x80000
+FAT_DEV=/dev/mmcblk0p1
+FAT_MNT=/tmp/antminer-s9-bootfs
+CFG_DIR=/tmp/antminer-s9-fwenv
+
+cleanup() {
+	[ -n "$fat_mounted" ] && umount "$FAT_MNT"
+	rm -rf "$CFG_DIR"
+}
+
+mkdir -p "$CFG_DIR"
+configs=""
+
+# U-Boot environment in uboot_env.bin on the SD card boot partition
+if [ -b "$FAT_DEV" ]; then
+	mkdir -p "$FAT_MNT"
+	if mount -t vfat "$FAT_DEV" "$FAT_MNT" 2>/dev/null; then
+		fat_mounted=1
+		if [ -f "$FAT_MNT/uboot_env.bin" ]; then
+			echo "$FAT_MNT/uboot_env.bin 0x0 $ENV_SIZE" > "$CFG_DIR/fat.config"
+			configs="$configs $CFG_DIR/fat.config"
+		fi
+	fi
+fi
+
+# U-Boot environment in NAND (CONFIG_ENV_OFFSET=0x700000)
+idx="$(find_mtd_index uboot_env)"
+if [ -n "$idx" ]; then
+	echo "/dev/mtd$idx 0x0 $ENV_SIZE 0x20000 4" > "$CFG_DIR/nand.config"
+	configs="$configs $CFG_DIR/nand.config"
+fi
+
+# Keep only environments with a valid CRC: fw_setenv on a bad one would
+# replace it with the default environment of the tool (and lose bootcmd)
+valid=""
+for cfg in $configs; do
+	if fw_printenv -c "$cfg" >/dev/null 2>"$CFG_DIR/err" && \
+	   ! grep -q "Bad CRC" "$CFG_DIR/err"; then
+		valid="$valid $cfg"
+	else
+		logger -t antminer-s9-macaddr "skipping $(head -n1 "$cfg" | cut -d' ' -f1): no valid U-Boot environment"
+	fi
+done
+
+# An address stored earlier wins
+mac=""
+for cfg in $valid; do
+	mac="$(fw_printenv -c "$cfg" -n ethaddr 2>/dev/null)"
+	[ -n "$mac" ] && break
+done
+
+if [ -z "$mac" ]; then
+	if [ -e /sys/class/block/mmcblk0/device/cid ]; then
+		mac="$(macaddr_generate_from_mmc_cid mmcblk0)"
+	else
+		mac="$(cat /sys/class/net/eth0/address)"
+	fi
+fi
+mac="$(macaddr_canonicalize "$mac")"
+
+if [ -z "$mac" ]; then
+	logger -t antminer-s9-macaddr "no MAC address could be computed"
+	cleanup
+	exit 0
+fi
+
+saved=0
+for cfg in $valid; do
+	if [ -z "$(fw_printenv -c "$cfg" -n ethaddr 2>/dev/null)" ]; then
+		fw_setenv -c "$cfg" ethaddr "$mac" && saved=1
+	fi
+done
+sync
+
+cleanup
+
+[ "$saved" = 1 ] && logger -t antminer-s9-macaddr "ethaddr $mac stored in the U-Boot environment"
+
+# Use the address on this boot too (eth0 is not up yet)
+[ "$(cat /sys/class/net/eth0/address)" = "$mac" ] || \
+	ip link set dev eth0 address "$mac" 2>/dev/null
+
+exit 0

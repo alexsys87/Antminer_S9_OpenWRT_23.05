@@ -113,6 +113,10 @@ make toolchain/install -j$(nproc) V=s
 make -j$(nproc) V=s
 ```
 
+MAC-адрес
+
+У платы нет заводского MAC-адреса: без сохранённого `ethaddr` U-Boot при каждой загрузке выдумывает случайный. При первой загрузке OpenWrt вычисляет MAC по CID SD-карты (без карты берёт адрес, выбранный U-Boot) и записывает его как `ethaddr` в окружение U-Boot: в `uboot_env.bin` на FAT-разделе карты и в раздел NAND `uboot_env`, если там есть корректное окружение без `ethaddr`. Уже сохранённый `ethaddr` не перезаписывается. Дальше U-Boot при каждой загрузке передаёт этот адрес ядру. Скрипт: `target/linux/zynq/base-files/etc/uci-defaults/15_antminer_s9_macaddr`.
+
 Сборка в GitHub Actions
 
 Прошивку можно собрать без своей машины: workflow `.github/workflows/build.yml` собирает OpenWRT v23.05.6 с этим таргетом. Набор пакетов задаётся в `config/antminer_s9.diffconfig` (кроме таргета там включён веб-интерфейс LuCI). Чтобы сохранить свою конфигурацию из `make menuconfig`, выполните в каталоге openwrt `./scripts/diffconfig.sh > antminer_s9.diffconfig`, положите файл в каталог `config/` этого репозитория и закоммитьте.
