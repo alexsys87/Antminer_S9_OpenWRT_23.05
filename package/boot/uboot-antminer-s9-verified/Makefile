@@ -7,11 +7,14 @@
 # tree - see README.md for why. u-boot.img and uboot_env.bin are built
 # normally from the pinned Xilinx u-boot-xlnx source below.
 #
-# ./files/system.bit.gz is the gzip-compressed FPGA bitstream, staged and
-# copied onto the SD card exactly like uboot_env.bin - it must be dropped
-# into ./files/ before building (Build/InstallDev fails loudly if missing).
-# It's loaded by uEnv.txt's uenvcmd via "load mmc 0 ... system.bit.gz"
-# before the "fpga loadb" step, ahead of booting the kernel.
+# ./files/system.bit.gz is the gzip-compressed FPGA bitstream (a Vivado .bit
+# file packed with gzip), staged and copied onto the SD card exactly like
+# uboot_env.bin - it must be dropped into ./files/ before building
+# (Build/InstallDev fails loudly if missing). uEnv.txt's uenvcmd loads
+# system.bit from the SD card if it is there, else system.bit.gz (unzip),
+# with "fpga loadb" ahead of booting the kernel. nandboot (antminer-s9-env.txt)
+# tells a .bit from a gzip of it by the first bytes of the "fpga" NAND
+# partition, so either file can be written there as it is.
 #
 # This is free software, licensed under the GNU General Public License v2.
 # See /LICENSE for more information.

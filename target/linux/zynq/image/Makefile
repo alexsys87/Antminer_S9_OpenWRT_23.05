@@ -25,8 +25,8 @@ endef
 
 # S9 boot flow additionally ships a persistent U-Boot environment image
 # (DEVICE_NAME-uboot_env.bin) and an FPGA bitstream (DEVICE_NAME-system.bit.gz,
-# loaded by the uEnv.txt uenvcmd via "load mmc 0 ... system.bit.gz" before
-# the fpga loadb step). Both staging artifacts only exist for the s9
+# loaded by the uEnv.txt uenvcmd with unzip and fpga loadb; a system.bit put
+# on the card by the user takes precedence). Both staging artifacts only exist for the s9
 # device, so they have their own Build/ macro instead of being added to
 # the shared zynq-sdcard macro above - the generic boards don't produce
 # either file and would fail at mcopy if they were added there
